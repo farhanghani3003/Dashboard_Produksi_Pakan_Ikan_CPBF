@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Dashboard Produksi Pakan Ikan — PT Central Pertiwi Bahari</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-deep:#0A1620;
+    --bg-panel:#0F1F2C;
+    --bg-panel-alt:#13293A;
+    --line:#1E3A4C;
+    --aqua:#2FC1D1;
+    --aqua-dim:#1C7A87;
+    --amber:#F2A65A;
+    --green:#4ADE80;
+    --red:#F87A6B;
+    --text:#EAF3F6;
+    --muted:#7E97A3;
+    --muted2:#5A7480;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:
+      radial-gradient(circle at 15% 0%, rgba(47,193,209,0.08), transparent 45%),
+      radial-gradient(circle at 90% 15%, rgba(242,166,90,0.06), transparent 40%),
+      var(--bg-deep);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    padding:28px 32px 60px;
+  }
+  .mono{font-family:'JetBrains Mono',monospace;}
+  .disp{font-family:'Space Grotesk',sans-serif;}
+
+  header{
+    display:flex; justify-content:space-between; align-items:flex-end;
+    flex-wrap:wrap; gap:18px;
+    border-bottom:1px solid var(--line);
+    padding-bottom:20px; margin-bottom:24px;
+  }
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px; letter-spacing:2.5px; color:var(--aqua);
+    text-transform:uppercase; margin-bottom:8px;
+  }
+  h1{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:26px; font-weight:700; letter-spacing:-0.3px;
+    color:var(--text); margin-bottom:4px;
+  }
+  header .sub{color:var(--muted); font-size:13.5px;}
+  .yeartabs{display:flex; gap:6px; background:var(--bg-panel); padding:5px; border-radius:10px; border:1px solid var(--line);}
+  .yeartabs button{
+    font-family:'JetBrains Mono',monospace; font-size:12.5px; font-weight:700;
+    padding:8px 16px; border-radius:7px; border:none; cursor:pointer;
+    background:transparent; color:var(--muted); transition:.15s;
+  }
+  .yeartabs button.active{background:var(--aqua); color:#04222A;}
+  .yeartabs button:hover:not(.active){color:var(--text);}
+
+  .kpi-row{
+    display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:20px;
+  }
+  .kpi{
+    background:var(--bg-panel); border:1px solid var(--line); border-radius:12px;
+    padding:16px 18px; position:relative; overflow:hidden;
+  }
+  .kpi::before{
+    content:''; position:absolute; top:0; left:0; width:3px; height:100%;
+    background:var(--aqua);
+  }
+  .kpi.warn::before{background:var(--amber);}
+  .kpi .label{font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:1.2px; margin-bottom:8px;}
+  .kpi .val{font-family:'Space Grotesk',sans-serif; font-size:25px; font-weight:700;}
+  .kpi .delta{font-family:'JetBrains Mono',monospace; font-size:11.5px; margin-top:6px;}
+  .delta.up{color:var(--green);} .delta.down{color:var(--red);} .delta.flat{color:var(--muted);}
+
+  .grid{
+    display:grid; grid-template-columns: 1.55fr 1fr; gap:16px; margin-bottom:16px;
+  }
+  .panel{
+    background:var(--bg-panel); border:1px solid var(--line); border-radius:12px;
+    padding:18px 20px;
+  }
+  .panel h3{
+    font-family:'Space Grotesk',sans-serif; font-size:14.5px; font-weight:600;
+    margin-bottom:2px;
+  }
+  .panel .desc{font-size:11.5px; color:var(--muted2); margin-bottom:14px;}
+  .chartwrap{position:relative; height:260px;}
+  .chartwrap.tall{height:330px;}
+
+  .gaugewrap{display:flex; flex-direction:column; align-items:center; padding-top:6px;}
+  .gauge-num{font-family:'Space Grotesk',sans-serif; font-size:38px; font-weight:700; margin-top:-64px;}
+  .gauge-label{font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-top:2px;}
+  .gauge-status{
+    margin-top:12px; font-family:'JetBrains Mono',monospace; font-size:11px;
+    padding:4px 12px; border-radius:20px; border:1px solid var(--line);
+  }
+
+  .bottom-grid{display:grid; grid-template-columns:1fr 1fr; gap:16px;}
+
+  .prodlist{list-style:none; margin-top:6px;}
+  .prodlist li{
+    display:flex; align-items:center; gap:10px; padding:7px 0;
+    border-bottom:1px dashed var(--line); font-size:12.5px;
+  }
+  .prodlist li:last-child{border-bottom:none;}
+  .prodlist .rank{
+    font-family:'JetBrains Mono',monospace; color:var(--muted2); width:18px; font-size:11px;
+  }
+  .prodlist .code{font-family:'JetBrains Mono',monospace; font-weight:700; color:var(--aqua); width:78px;}
+  .prodlist .barbg{flex:1; height:7px; background:var(--bg-panel-alt); border-radius:4px; overflow:hidden;}
+  .prodlist .barfg{height:100%; background:linear-gradient(90deg,var(--aqua-dim),var(--aqua)); border-radius:4px;}
+  .prodlist .amt{font-family:'JetBrains Mono',monospace; color:var(--muted); font-size:11px; width:78px; text-align:right;}
+
+  .insight-panel{
+    margin-top:16px; background:var(--bg-panel); border:1px solid var(--line); border-radius:12px;
+    padding:22px 24px;
+  }
+  .insight-panel h3{font-family:'Space Grotesk',sans-serif; font-size:16px; margin-bottom:16px; display:flex; align-items:center; gap:8px;}
+  .insight-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:16px;}
+  .insight-card{background:var(--bg-panel-alt); border-radius:10px; padding:14px 16px; border-left:3px solid var(--aqua);}
+  .insight-card.amber{border-left-color:var(--amber);}
+  .insight-card.red{border-left-color:var(--red);}
+  .insight-card .tag{font-family:'JetBrains Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin-bottom:6px;}
+  .insight-card p{font-size:12.5px; line-height:1.55; color:#D6E4E9;}
+  .insight-card b{color:var(--text);}
+
+  footer{margin-top:28px; text-align:center; color:var(--muted2); font-size:11px; font-family:'JetBrains Mono',monospace;}
+
+  @media(max-width:1200px){
+    .insight-grid{grid-template-columns:repeat(2,1fr);}
+  }
+  @media(max-width:980px){
+    .kpi-row{grid-template-columns:repeat(2,1fr);}
+    .grid, .bottom-grid, .insight-grid{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="eyebrow">CPBF · Fish Feed Production Control</div>
+    <h1>Dashboard Analisis Produksi Pakan Ikan</h1>
+    <div class="sub">PT Central Pertiwi Bahari — Lampung · Data Utilisasi Mesin Produksi 2024–2026</div>
+  </div>
+  <div class="yeartabs" id="yeartabs"></div>
+</header>
+
+<div class="kpi-row" id="kpiRow"></div>
+
+<div class="grid">
+  <div class="panel">
+    <h3>Tren Produksi Bulanan</h3>
+    <div class="desc">Perbandingan volume produksi tiap bulan antar tahun (kg)</div>
+    <div class="chartwrap tall"><canvas id="trendChart"></canvas></div>
+  </div>
+  <div class="panel">
+    <h3>Utilisasi Mesin</h3>
+    <div class="desc">Rata-rata utilisasi tahun terpilih vs kapasitas terpasang</div>
+    <div class="gaugewrap">
+      <div class="chartwrap" style="height:190px; width:100%;"><canvas id="gaugeChart"></canvas></div>
+      <div class="gauge-num mono" id="gaugeNum">-</div>
+      <div class="gauge-label">Rata-rata Utilisasi</div>
+      <div class="gauge-status" id="gaugeStatus">-</div>
+    </div>
+  </div>
+</div>
+
+<div class="bottom-grid">
+  <div class="panel">
+    <h3>Utilisasi vs Kapasitas per Bulan</h3>
+    <div class="desc">Garis 100% menandakan batas kapasitas terpasang</div>
+    <div class="chartwrap"><canvas id="utilChart"></canvas></div>
+  </div>
+  <div class="panel">
+    <h3>Top 8 Kode Produk (YTD)</h3>
+    <div class="desc">Kontribusi volume produksi terbesar tahun terpilih</div>
+    <ul class="prodlist" id="prodList"></ul>
+  </div>
+</div>
+
+<div class="bottom-grid">
+  <div class="panel">
+    <h3>Komposisi Kategori Pakan</h3>
+    <div class="desc">Distribusi volume produksi berdasarkan kategori pakan</div>
+    <div class="chartwrap"><canvas id="categoryChart"></canvas></div>
+  </div>
+  <div class="panel">
+    <h3>Ranking Kategori Pakan (YTD)</h3>
+    <div class="desc">Total produksi per kategori tahun terpilih</div>
+    <ul class="prodlist" id="categoryList"></ul>
+  </div>
+</div>
+
+<div class="insight-panel">
+  <h3>📌 Insight &amp; Rekomendasi</h3>
+  <div class="insight-grid" id="insightGrid"></div>
+</div>
+
+<footer>DASHBOARD KERJA PRAKTIK · SAINS DATA — INSTITUT TEKNOLOGI SUMATERA · SUMBER: DATA PRODUKSI CPBF 2024–2026</footer>
+
+<script>
+const DATA = {"months": ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"], "years": {"2024": {"jumlah_prod": [4358500.0, 3728590.0, 3970220.0, 2852440.0, 4336550.0, 3507900.0, 4251160.0, 3492820.0, 3409380.0, 4258410.0, 2862260.0, 4449080.0], "kapasitas": [3750000.0, 3750000.0, 3750000.0, 3750000.0, 3750000.0, 3750000.0, 3750000.0, 3750000.0, 3750000.0, 7480000.0, 7480000.0, 7480000.0], "utilisasi": [1.1622666666666666, 0.9942906666666667, 1.0587253333333333, 0.7606506666666667, 1.1564133333333333, 0.93544, 1.1336426666666666, 0.9314186666666666, 0.909168, 0.5693061497326203, 0.38265508021390376, 0.5947967914438502], "products": [{"kode": "783-3", "monthly": [1596360.0, 1366290.0, 1381020.0, 837900.0, 1498080.0, 1021020.0, 1454490.0, 1264770.0, 683520.0, 1229910.0, 436830.0, 713820.0], "ytd": 13484010.0, "category": "Pakan Kompetitif"}, {"kode": "781", "monthly": [585480.0, 617670.0, 435840.0, 458340.0, 629370.0, 442140.0, 588900.0, 540180.0, 503460.0, 645510.0, 360390.0, 614820.0], "ytd": 6422100.0, "category": "Pakan Premium"}, {"kode": "782-4", "monthly": [363240.0, 340620.0, 375150.0, 300360.0, 345600.0, 428820.0, 516060.0, 199500.0, 387030.0, 197880.0, 357510.0, 296460.0], "ytd": 4108230.0, "category": "Pakan Premium"}, {"kode": "788", "monthly": [59820.0, 49170.0, 0.0, 48840.0, 128370.0, 100020.0, 118800.0, 213780.0, 223440.0, 503850.0, 570960.0, 989040.0], "ytd": 3006090.0, "category": "Pakan Kompetitif"}, {"kode": "781-2", "monthly": [244920.0, 248040.0, 280770.0, 109020.0, 273450.0, 296100.0, 273900.0, 184320.0, 186570.0, 239100.0, 99660.0, 314520.0], "ytd": 2750370.0, "category": "Pakan Premium"}, {"kode": "783-4", "monthly": [323100.0, 205200.0, 207540.0, 109050.0, 198480.0, 261630.0, 223290.0, 90690.0, 211020.0, 194970.0, 155040.0, 197070.0], "ytd": 2377080.0, "category": "Pakan Kompetitif"}, {"kode": "779-3", "monthly": [215320.0, 135760.0, 258480.0, 106240.0, 252720.0, 166120.0, 129440.0, 185240.0, 275000.0, 113720.0, 152240.0, 274920.0], "ytd": 2265200.0, "category": "Pakan Premium"}, {"kode": "781-1", "monthly": [157740.0, 156480.0, 203020.0, 158900.0, 133460.0, 158860.0, 182780.0, 180960.0, 0.0, 270400.0, 34800.0, 169960.0], "ytd": 1807360.0, "category": "Pakan Premium"}, {"kode": "782-3", "monthly": [141450.0, 128760.0, 75540.0, 104310.0, 127590.0, 104910.0, 133800.0, 111870.0, 217770.0, 0.0, 142410.0, 0.0], "ytd": 1288410.0, "category": "Pakan Premium"}, {"kode": "EKO FEED-3", "monthly": [97140.0, 79620.0, 73020.0, 88740.0, 99270.0, 130680.0, 127800.0, 73860.0, 101280.0, 125610.0, 115410.0, 102780.0], "ytd": 1215210.0, "category": "Pakan Ekonomis"}, {"kode": "EKO FEED-4", "monthly": [99240.0, 62910.0, 70890.0, 72030.0, 70830.0, 90180.0, 0.0, 71760.0, 64650.0, 122100.0, 37200.0, 98160.0], "ytd": 859950.0, "category": "Pakan Ekonomis"}, {"kode": "ALL FEED-3", "monthly": [101220.0, 28800.0, 53700.0, 73410.0, 65520.0, 0.0, 65280.0, 63180.0, 69120.0, 44130.0, 47040.0, 43080.0], "ytd": 654480.0, "category": "Pakan Ekonomis"}, {"kode": "EKO FEED-5", "monthly": [48780.0, 30510.0, 41100.0, 66750.0, 43320.0, 38400.0, 40290.0, 56580.0, 53610.0, 91620.0, 46800.0, 27570.0], "ytd": 585330.0, "category": "Pakan Ekonomis"}, {"kode": "783-2", "monthly": [48420.0, 48900.0, 161910.0, 48120.0, 49830.0, 29850.0, 41700.0, 39630.0, 48900.0, 0.0, 25650.0, 26760.0], "ytd": 569670.0, "category": "Pakan Kompetitif"}, {"kode": "ALL FEED-4", "monthly": [67200.0, 0.0, 51120.0, 63600.0, 77490.0, 0.0, 80340.0, 0.0, 57300.0, 59550.0, 48330.0, 28470.0], "ytd": 533400.0, "category": "Pakan Ekonomis"}, {"kode": "782-3.", "monthly": [0.0, 0.0, 50580.0, 79860.0, 99630.0, 71910.0, 0.0, 97380.0, 0.0, 50340.0, 0.0, 32640.0], "ytd": 482340.0, "category": "Pakan Premium"}, {"kode": "S99-EXT", "monthly": [57420.0, 43590.0, 58350.0, 58320.0, 42390.0, 51720.0, 57780.0, 0.0, 0.0, 58770.0, 0.0, 26130.0], "ytd": 454470.0, "category": "Pakan Kompetitif"}, {"kode": "T78-3A", "monthly": [43110.0, 44280.0, 38490.0, 0.0, 47820.0, 29910.0, 48120.0, 0.0, 47520.0, 40440.0, 32130.0, 46080.0], "ytd": 417900.0, "category": "Pakan Kompetitif"}, {"kode": "T78-4A", "monthly": [43770.0, 47370.0, 38700.0, 0.0, 43200.0, 0.0, 40860.0, 44910.0, 43500.0, 48690.0, 49440.0, 0.0], "ytd": 400440.0, "category": "Pakan Kompetitif"}, {"kode": "EKO FEED-2", "monthly": [0.0, 45360.0, 34320.0, 0.0, 42630.0, 27150.0, 34950.0, 14400.0, 29520.0, 45720.0, 27150.0, 50520.0], "ytd": 351720.0, "category": "Pakan Ekonomis"}, {"kode": "779-2SP", "monthly": [27360.0, 0.0, 27520.0, 20440.0, 0.0, 27880.0, 26280.0, 29120.0, 29680.0, 25560.0, 23760.0, 40480.0], "ytd": 278080.0, "category": "Pakan Premium"}, {"kode": "789", "monthly": [6060.0, 0.0, 0.0, 3780.0, 0.0, 2280.0, 6360.0, 0.0, 47520.0, 29460.0, 19170.0, 124860.0], "ytd": 239490.0, "category": "Pakan Kompetitif"}, {"kode": "782-2", "monthly": [0.0, 0.0, 20400.0, 19410.0, 23370.0, 22860.0, 18780.0, 28380.0, 25530.0, 28860.0, 0.0, 29070.0], "ytd": 216660.0, "category": "Pakan Premium"}, {"kode": "ALL FEED-2", "monthly": [0.0, 49260.0, 0.0, 25020.0, 22890.0, 0.0, 22320.0, 0.0, 22020.0, 27840.0, 23040.0, 4650.0], "ytd": 197040.0, "category": "Pakan Ekonomis"}, {"kode": "T78-2A", "monthly": [28350.0, 0.0, 30360.0, 0.0, 21240.0, 0.0, 18840.0, 0.0, 0.0, 21180.0, 29040.0, 0.0], "ytd": 149010.0, "category": "Pakan Kompetitif"}, {"kode": "782-4.", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 50280.0, 43200.0, 0.0, 53460.0], "ytd": 146940.0, "category": "Pakan Premium"}, {"kode": "771-3", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 22830.0, 0.0, 20340.0, 84990.0], "ytd": 128160.0, "category": "Pakan Kompetitif"}, {"kode": "771-2", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 5760.0, 0.0, 5070.0, 28260.0], "ytd": 39090.0, "category": "Pakan Kompetitif"}, {"kode": "788-2SP", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 27990.0], "ytd": 27990.0, "category": "Pakan Kompetitif"}, {"kode": "798-3", "monthly": [3000.0, 0.0, 2400.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2550.0, 0.0, 2850.0, 2520.0], "ytd": 13320.0, "category": "Pakan Kompetitif"}, {"kode": "781-2SP", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 5460.0, 0.0, 2310.0, 0.0, 0.0, 0.0, 0.0], "ytd": 7770.0, "category": "Pakan Premium"}], "categories": [{"category": "Pakan Kompetitif", "ytd": 21306720.0, "monthly": [2209410.0, 1804800.0, 1918770.0, 1106010.0, 2029410.0, 1496430.0, 2010240.0, 1653780.0, 1336560.0, 2127270.0, 1346520.0, 2267520.0]}, {"category": "Pakan Premium", "ytd": 19773460.0, "monthly": [1735510.0, 1627330.0, 1727300.0, 1356880.0, 1885190.0, 1725060.0, 1869940.0, 1559260.0, 1675320.0, 1614570.0, 1170770.0, 1826330.0]}, {"category": "Pakan Ekonomis", "ytd": 4397130.0, "monthly": [413580.0, 296460.0, 324150.0, 389550.0, 421950.0, 286410.0, 370980.0, 279780.0, 397500.0, 516570.0, 344970.0, 355230.0]}]}, "2025": {"jumlah_prod": [4041760.0, 3700440.0, 4436460.0, 5267340.0, 4681930.0, 5720260.0, 6828950.0, 6308060.0, 6010670.0, 7366880.0, 7178690.0, 6456860.0], "kapasitas": [7500000.0, 7500000.0, 7500000.0, 7500000.0, 7500000.0, 7500000.0, 7500000.0, 7500000.0, 7500000.0, 7500000.0, 7500000.0, 7500000.0], "utilisasi": [0.5389013333333333, 0.493392, 0.591528, 0.702312, 0.6242573333333333, 0.7627013333333333, 0.9105266666666667, 0.8410746666666666, 0.8014226666666666, 0.9822506666666667, 0.9571586666666667, 0.8609146666666667], "products": [{"kode": "788", "monthly": [914160.0, 629790.0, 1397730.0, 1203930.0, 1297020.0, 1133790.0, 1550550.0, 1181040.0, 1445610.0, 1672350.0, 1521300.0, 2049870.0], "ytd": 15997140.0, "category": "Pakan Kompetitif"}, {"kode": "781", "monthly": [576930.0, 665670.0, 361050.0, 671280.0, 447000.0, 563760.0, 523320.0, 525420.0, 543090.0, 473940.0, 592980.0, 478590.0], "ytd": 6423030.0, "category": "Pakan Premium"}, {"kode": "EKO FEED-3", "monthly": [108570.0, 111330.0, 50580.0, 177930.0, 195840.0, 427680.0, 787920.0, 1047450.0, 791910.0, 1043910.0, 938550.0, 633330.0], "ytd": 6315000.0, "category": "Pakan Ekonomis"}, {"kode": "783-3", "monthly": [491430.0, 824880.0, 247920.0, 466920.0, 498060.0, 325140.0, 401520.0, 337680.0, 329250.0, 333570.0, 408180.0, 261450.0], "ytd": 4926000.0, "category": "Pakan Kompetitif"}, {"kode": "782-4", "monthly": [299520.0, 359730.0, 464310.0, 401670.0, 367290.0, 157920.0, 360420.0, 370260.0, 300270.0, 375090.0, 349020.0, 466350.0], "ytd": 4271850.0, "category": "Pakan Premium"}, {"kode": "EKO FEED-4", "monthly": [99420.0, 0.0, 80880.0, 112170.0, 93750.0, 292770.0, 435030.0, 318060.0, 343950.0, 419370.0, 422880.0, 440760.0], "ytd": 3059040.0, "category": "Pakan Ekonomis"}, {"kode": "771-3", "monthly": [45840.0, 62430.0, 165390.0, 212190.0, 166620.0, 269070.0, 256440.0, 300660.0, 340410.0, 360810.0, 285390.0, 395400.0], "ytd": 2860650.0, "category": "Pakan Kompetitif"}, {"kode": "783-4", "monthly": [240240.0, 141720.0, 246270.0, 222150.0, 50010.0, 267870.0, 252720.0, 194010.0, 147990.0, 250200.0, 313770.0, 408060.0], "ytd": 2735010.0, "category": "Pakan Kompetitif"}, {"kode": "781-2", "monthly": [233130.0, 212820.0, 190290.0, 278340.0, 226530.0, 223650.0, 281520.0, 202950.0, 242280.0, 146250.0, 234000.0, 232200.0], "ytd": 2703960.0, "category": "Pakan Premium"}, {"kode": "ALL FEED-3", "monthly": [49020.0, 20820.0, 34350.0, 61830.0, 352560.0, 548970.0, 318000.0, 31620.0, 128280.0, 416640.0, 399570.0, 23700.0], "ytd": 2385360.0, "category": "Pakan Ekonomis"}, {"kode": "788-3.", "monthly": [147240.0, 0.0, 199800.0, 149160.0, 88050.0, 181920.0, 253860.0, 311940.0, 239700.0, 248790.0, 164550.0, 301830.0], "ytd": 2286840.0, "category": "Pakan Kompetitif"}, {"kode": "EKO FEED-2", "monthly": [0.0, 35370.0, 23250.0, 47520.0, 40590.0, 172980.0, 336180.0, 372690.0, 255420.0, 395760.0, 405030.0, 43440.0], "ytd": 2128230.0, "category": "Pakan Ekonomis"}, {"kode": "781-1", "monthly": [167320.0, 164660.0, 184620.0, 179580.0, 145200.0, 175220.0, 237720.0, 89840.0, 145980.0, 176200.0, 183920.0, 176960.0], "ytd": 2027220.0, "category": "Pakan Premium"}, {"kode": "779-3", "monthly": [145920.0, 171120.0, 196880.0, 248600.0, 237880.0, 258960.0, 94600.0, 142240.0, 98080.0, 74800.0, 108000.0, 0.0], "ytd": 1777080.0, "category": "Pakan Premium"}, {"kode": "ALL FEED-4", "monthly": [11970.0, 47340.0, 48000.0, 74760.0, 100020.0, 171750.0, 165330.0, 222570.0, 148050.0, 214410.0, 184410.0, 132360.0], "ytd": 1520970.0, "category": "Pakan Ekonomis"}, {"kode": "ALL FEED-2", "monthly": [15420.0, 2130.0, 22200.0, 25620.0, 113640.0, 185280.0, 181500.0, 146400.0, 85530.0, 203550.0, 92070.0, 60690.0], "ytd": 1134030.0, "category": "Pakan Ekonomis"}, {"kode": "771-2", "monthly": [39960.0, 0.0, 89820.0, 77520.0, 108060.0, 69030.0, 98880.0, 104250.0, 47790.0, 150480.0, 152580.0, 88230.0], "ytd": 1026600.0, "category": "Pakan Kompetitif"}, {"kode": "789", "monthly": [148350.0, 0.0, 53730.0, 120240.0, 0.0, 79830.0, 71280.0, 83580.0, 117840.0, 127080.0, 151500.0, 0.0], "ytd": 953430.0, "category": "Pakan Kompetitif"}, {"kode": "EKO FEED-5", "monthly": [62040.0, 48270.0, 52290.0, 110610.0, 13200.0, 64380.0, 28440.0, 76320.0, 99540.0, 26820.0, 59310.0, 120180.0], "ytd": 761400.0, "category": "Pakan Ekonomis"}, {"kode": "782-4.", "monthly": [50610.0, 0.0, 45720.0, 90090.0, 0.0, 26640.0, 49410.0, 38790.0, 19890.0, 44490.0, 39420.0, 29040.0], "ytd": 434100.0, "category": "Pakan Premium"}, {"kode": "782-3", "monthly": [49020.0, 76830.0, 48030.0, 81870.0, 0.0, 0.0, 19380.0, 42240.0, 18360.0, 30000.0, 38940.0, 0.0], "ytd": 404670.0, "category": "Pakan Premium"}, {"kode": "T78-3A", "monthly": [28770.0, 0.0, 47010.0, 47310.0, 10590.0, 28410.0, 28560.0, 32880.0, 26880.0, 47760.0, 0.0, 17640.0], "ytd": 315810.0, "category": "Pakan Kompetitif"}, {"kode": "T78-4A", "monthly": [47280.0, 0.0, 43110.0, 15030.0, 11640.0, 22590.0, 23400.0, 32490.0, 18450.0, 53100.0, 0.0, 32250.0], "ytd": 299340.0, "category": "Pakan Kompetitif"}, {"kode": "779-2SP", "monthly": [0.0, 39640.0, 27880.0, 47560.0, 17280.0, 16880.0, 18280.0, 14240.0, 39280.0, 15840.0, 33240.0, 26640.0], "ytd": 296760.0, "category": "Pakan Premium"}, {"kode": "782-3.", "monthly": [0.0, 49530.0, 0.0, 29400.0, 9600.0, 29280.0, 17580.0, 26760.0, 18690.0, 29820.0, 20160.0, 19770.0], "ytd": 250590.0, "category": "Pakan Premium"}, {"kode": "783-2", "monthly": [29040.0, 29040.0, 0.0, 51000.0, 0.0, 26490.0, 0.0, 30540.0, 0.0, 20010.0, 26400.0, 0.0], "ytd": 212520.0, "category": "Pakan Kompetitif"}, {"kode": "782-2", "monthly": [0.0, 5430.0, 30660.0, 0.0, 21780.0, 0.0, 18810.0, 13890.0, 18150.0, 15840.0, 19860.0, 0.0], "ytd": 144420.0, "category": "Pakan Premium"}, {"kode": "T78-2A", "monthly": [16560.0, 0.0, 18960.0, 28680.0, 0.0, 0.0, 18300.0, 11070.0, 0.0, 0.0, 13920.0, 9150.0], "ytd": 116640.0, "category": "Pakan Kompetitif"}, {"kode": "788-2", "monthly": [0.0, 0.0, 0.0, 32310.0, 50820.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 83130.0, "category": "Pakan Kompetitif"}, {"kode": "S99-EXT", "monthly": [19230.0, 0.0, 17190.0, 0.0, 18900.0, 0.0, 0.0, 6180.0, 0.0, 0.0, 12390.0, 0.0], "ytd": 73890.0, "category": "Pakan Kompetitif"}, {"kode": "789.", "monthly": [0.0, 0.0, 44160.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 44160.0, "category": "Pakan Kompetitif"}, {"kode": "798-3", "monthly": [4770.0, 1890.0, 4380.0, 2070.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3690.0], "ytd": 16800.0, "category": "Pakan Kompetitif"}, {"kode": "791-3", "monthly": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 5550.0, 5280.0], "ytd": 10830.0, "category": "Pakan Premium"}], "categories": [{"category": "Pakan Kompetitif", "ytd": 31947960.0, "monthly": [2172870.0, 1689750.0, 2575470.0, 2628510.0, 2299770.0, 2404140.0, 2955510.0, 2626320.0, 2713920.0, 3264150.0, 3049980.0, 3567570.0]}, {"category": "Pakan Premium", "ytd": 18744510.0, "monthly": [1522450.0, 1745430.0, 1549440.0, 2028390.0, 1472560.0, 1452310.0, 1621040.0, 1466630.0, 1444070.0, 1382270.0, 1625090.0, 1434830.0]}, {"category": "Pakan Ekonomis", "ytd": 17304030.0, "monthly": [346440.0, 265260.0, 311550.0, 610440.0, 909600.0, 1863810.0, 2252400.0, 2215110.0, 1852680.0, 2720460.0, 2501820.0, 1454460.0]}]}, "2026": {"jumlah_prod": [6429400.0, 5617100.0, 5595340.0, 5343930.0, 4832670.0, 2681900.0, 0, 0, 0, 0, 0, 0], "kapasitas": [7500000.0, 7500000.0, 7500000.0, 7500000.0, 7500000.0, 7500000.0, 0, 0, 0, 0, 0, 0], "utilisasi": [0.8572533333333333, 0.7489466666666666, 0.7460453333333333, 0.712524, 0.644356, 0.35758666666666666, 0, 0, 0, 0, 0, 0], "products": [{"kode": "788", "monthly": [1554030.0, 1877220.0, 1688400.0, 1742940.0, 1706790.0, 815130.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 9384510.0, "category": "Pakan Kompetitif"}, {"kode": "781", "monthly": [542040.0, 602220.0, 858420.0, 469680.0, 359100.0, 307020.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 3138480.0, "category": "Pakan Premium"}, {"kode": "782-4", "monthly": [526260.0, 310470.0, 535290.0, 550260.0, 297810.0, 323190.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 2543280.0, "category": "Pakan Premium"}, {"kode": "771-3", "monthly": [407400.0, 318300.0, 408870.0, 336240.0, 351210.0, 53400.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 1875420.0, "category": "Pakan Kompetitif"}, {"kode": "788-3.", "monthly": [328950.0, 456780.0, 249510.0, 219990.0, 517950.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 1773180.0, "category": "Pakan Kompetitif"}, {"kode": "783-4", "monthly": [253590.0, 258269.99999999997, 384300.0, 331470.0, 246390.0, 288000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 1762020.0, "category": "Pakan Kompetitif"}, {"kode": "783-3", "monthly": [467880.0, 247260.0, 333570.0, 309000.0, 370380.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 1728090.0, "category": "Pakan Kompetitif"}, {"kode": "EKO FEED-3", "monthly": [682530.0, 212400.0, 130289.99999999999, 130170.0, 161910.0, 108270.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 1425570.0, "category": "Pakan Ekonomis"}, {"kode": "781-2", "monthly": [288660.0, 251580.0, 235260.0, 294720.0, 160350.0, 162270.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 1392840.0, "category": "Pakan Premium"}, {"kode": "781-1", "monthly": [186400.0, 228480.0, 142120.0, 187400.0, 190960.0, 82960.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 1018320.0, "category": "Pakan Premium"}, {"kode": "EKO FEED-4", "monthly": [345780.0, 98460.0, 59850.0, 123000.0, 81030.0, 119610.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 827730.0, "category": "Pakan Ekonomis"}, {"kode": "771-2", "monthly": [169260.0, 80370.0, 140700.0, 166470.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 556800.0, "category": "Pakan Kompetitif"}, {"kode": "779-3", "monthly": [117880.0, 30000.0, 76920.0, 48200.0, 96200.0, 90080.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 459280.0, "category": "Pakan Premium"}, {"kode": "EKO FEED-5", "monthly": [60030.0, 103080.0, 45750.0, 101520.0, 36660.0, 73560.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 420600.0, "category": "Pakan Ekonomis"}, {"kode": "EKO FEED-2", "monthly": [153330.0, 93210.0, 9660.0, 19170.0, 30660.0, 43920.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 349950.0, "category": "Pakan Ekonomis"}, {"kode": "789", "monthly": [24420.0, 125940.0, 46620.0, 29520.0, 72270.0, 4860.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 303630.0, "category": "Pakan Kompetitif"}, {"kode": "ALL FEED-3", "monthly": [53520.0, 53670.0, 49890.0, 0.0, 35550.0, 24120.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 216750.0, "category": "Pakan Ekonomis"}, {"kode": "782-3", "monthly": [34440.0, 53850.0, 45540.0, 12960.0, 0.0, 68400.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 215190.0, "category": "Pakan Premium"}, {"kode": "782-4.", "monthly": [45810.0, 29070.0, 38970.0, 32310.0, 0.0, 32400.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 178560.0, "category": "Pakan Premium"}, {"kode": "ALL FEED-4", "monthly": [0.0, 51330.0, 47070.0, 31170.0, 33210.0, 10980.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 173760.0, "category": "Pakan Ekonomis"}, {"kode": "779-2SP", "monthly": [22400.0, 11960.0, 17880.0, 54200.0, 0.0, 25160.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 131600.0, "category": "Pakan Premium"}, {"kode": "T78-4A", "monthly": [22470.0, 22770.0, 9780.0, 42450.0, 32640.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 130110.0, "category": "Pakan Kompetitif"}, {"kode": "T78-3A", "monthly": [22110.0, 21210.0, 10740.0, 40800.0, 31470.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 126330.0, "category": "Pakan Kompetitif"}, {"kode": "783-2", "monthly": [21780.0, 32070.0, 0.0, 21660.0, 14520.0, 18030.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 108060.0, "category": "Pakan Kompetitif"}, {"kode": "782-2", "monthly": [13320.0, 15930.0, 17640.0, 26700.0, 0.0, 16020.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 89610.0, "category": "Pakan Premium"}, {"kode": "ALL FEED-2", "monthly": [20550.0, 0.0, 12300.0, 9390.0, 0.0, 10290.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 52530.0, "category": "Pakan Ekonomis"}, {"kode": "782-3.", "monthly": [26370.0, 11850.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 38220.0, "category": "Pakan Premium"}, {"kode": "T78-2A", "monthly": [9660.0, 10290.0, 0.0, 7020.0, 5610.0, 4230.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 36810.0, "category": "Pakan Kompetitif"}, {"kode": "791-4", "monthly": [7080.0, 6660.0, 0.0, 5520.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 19260.0, "category": "Pakan Premium"}, {"kode": "791-3", "monthly": [11400.0, 2400.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 13800.0, "category": "Pakan Premium"}, {"kode": "S99-EXT", "monthly": [10050.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "ytd": 10050.0, "category": "Pakan Kompetitif"}], "categories": [{"category": "Pakan Kompetitif", "ytd": 17795010.0, "monthly": [3291600.0, 3450480.0, 3272490.0, 3247560.0, 3349230.0, 1183650.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"category": "Pakan Premium", "ytd": 9238440.0, "monthly": [1822060.0, 1554470.0, 1968040.0, 1681950.0, 1104420.0, 1107500.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"category": "Pakan Ekonomis", "ytd": 3466890.0, "monthly": [1315740.0, 612150.0, 354810.0, 414420.0, 379020.0, 390750.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}]}}};
+
+const months = DATA.months;
+let currentYear = "2026";
+
+const fmt = n => {
+  if(n>=1e6) return (n/1e6).toFixed(2)+' jt';
+  if(n>=1e3) return (n/1e3).toFixed(0)+' rb';
+  return n.toFixed(0);
+};
+const fmtKg = n => new Intl.NumberFormat('id-ID').format(Math.round(n));
+
+const CAT_COLORS = {
+  'Pakan Premium':'#2FC1D1',
+  'Pakan Kompetitif':'#F2A65A',
+  'Pakan Ekonomis':'#4ADE80',
+  'Pakan Benih':'#C084FC',
+  'Tidak Terkategori':'#5A7480'
+};
+
+// ---- Year tabs ----
+const tabs = document.getElementById('yeartabs');
+['2024','2025','2026'].forEach(y=>{
+  const b = document.createElement('button');
+  b.textContent = y===('2026') ? '2026 (s.d. Jun)' : y;
+  b.dataset.year = y;
+  if(y===currentYear) b.classList.add('active');
+  b.onclick = ()=>{ currentYear = y; document.querySelectorAll('.yeartabs button').forEach(x=>x.classList.remove('active')); b.classList.add('active'); render(); };
+  tabs.appendChild(b);
+});
+
+let trendChart, gaugeChart, utilChart, categoryChart;
+
+function activeMonths(y){
+  return DATA.years[y].jumlah_prod.map((v,i)=>v>0?i:-1).filter(i=>i>=0);
+}
+
+function render(){
+  const yd = DATA.years[currentYear];
+  const active = activeMonths(currentYear);
+  const totalProd = active.reduce((s,i)=>s+yd.jumlah_prod[i],0);
+  const totalKap = active.reduce((s,i)=>s+yd.kapasitas[i],0);
+  const avgUtil = active.reduce((s,i)=>s+yd.utilisasi[i],0)/active.length;
+  const bestIdx = active.reduce((b,i)=> yd.jumlah_prod[i]>yd.jumlah_prod[b]?i:b, active[0]);
+  const worstIdx = active.reduce((b,i)=> yd.jumlah_prod[i]<yd.jumlah_prod[b]?i:b, active[0]);
+  const topProduct = yd.products[0];
+
+  const prevYear = String(Number(currentYear)-1);
+  let deltaTxt = '', deltaClass='flat';
+  if(DATA.years[prevYear]){
+    const prevActive = active;
+    const prevTotal = prevActive.reduce((s,i)=>s+DATA.years[prevYear].jumlah_prod[i],0);
+    if(prevTotal>0){
+      const pct = ((totalProd-prevTotal)/prevTotal*100);
+      deltaClass = pct>=0?'up':'down';
+      deltaTxt = (pct>=0?'▲ ':'▼ ')+Math.abs(pct).toFixed(1)+'% vs '+prevYear+' (bulan sama)';
+    }
+  }
+
+  const kpiRow = document.getElementById('kpiRow');
+  kpiRow.innerHTML = `
+    <div class="kpi">
+      <div class="label">Total Produksi ${currentYear}</div>
+      <div class="val mono">${fmtKg(totalProd)} <span style="font-size:13px;color:var(--muted)">kg</span></div>
+      ${deltaTxt?`<div class="delta ${deltaClass}">${deltaTxt}</div>`:'<div class="delta flat">Baseline data</div>'}
+    </div>
+    <div class="kpi ${avgUtil<0.8?'warn':''}">
+      <div class="label">Rata-rata Utilisasi</div>
+      <div class="val mono">${(avgUtil*100).toFixed(1)}%</div>
+      <div class="delta ${avgUtil>=0.8?'up':'down'}">${avgUtil>=0.8?'Sehat (≥80%)':'Di bawah target 80%'}</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Bulan Produksi Tertinggi</div>
+      <div class="val disp">${months[bestIdx]}</div>
+      <div class="delta up mono">${fmtKg(yd.jumlah_prod[bestIdx])} kg</div>
+    </div>
+    <div class="kpi warn">
+      <div class="label">Produk Dominan</div>
+      <div class="val mono" style="font-size:20px">${topProduct.kode}</div>
+      <div class="delta flat mono">${fmtKg(topProduct.ytd)} kg (${(topProduct.ytd/totalProd*100).toFixed(0)}% dari total)</div>
+    </div>
+  `;
+
+  // Trend chart: multi-year overlay
+  const trendCtx = document.getElementById('trendChart');
+  const datasets = ['2024','2025','2026'].map((y,idx)=>{
+    const colors = {'2024':'#5A7480','2025':'#F2A65A','2026':'#2FC1D1'};
+    const arr = DATA.years[y].jumlah_prod.map(v=>v>0?v/1000:null);
+    return {
+      label:y, data:arr, borderColor:colors[y],
+      backgroundColor:colors[y]+'22',
+      borderWidth: y===currentYear?3:1.5,
+      pointRadius: y===currentYear?3:0,
+      tension:0.35, spanGaps:false,
+      fill:false
+    };
+  });
+  if(trendChart) trendChart.destroy();
+  trendChart = new Chart(trendCtx, {
+    type:'line',
+    data:{ labels:months, datasets },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      interaction:{mode:'index', intersect:false},
+      plugins:{
+        legend:{labels:{color:'#7E97A3', font:{family:'JetBrains Mono', size:11}}},
+        tooltip:{callbacks:{label:(ctx)=>ctx.dataset.label+': '+fmtKg(ctx.parsed.y*1000)+' kg'}}
+      },
+      scales:{
+        x:{ticks:{color:'#5A7480', font:{size:10.5}}, grid:{color:'#1E3A4C'}},
+        y:{ticks:{color:'#5A7480', font:{size:10.5}, callback:v=>v+' rb'}, grid:{color:'#1E3A4C'}}
+      }
+    }
+  });
+
+  // Gauge chart (doughnut)
+  const gaugeCtx = document.getElementById('gaugeChart');
+  const pct = Math.min(avgUtil,1.3);
+  const gaugeColor = avgUtil>=1?'#4ADE80':(avgUtil>=0.8?'#2FC1D1':(avgUtil>=0.6?'#F2A65A':'#F87A6B'));
+  if(gaugeChart) gaugeChart.destroy();
+  gaugeChart = new Chart(gaugeCtx, {
+    type:'doughnut',
+    data:{ datasets:[{ data:[pct, Math.max(1.3-pct,0.001)], backgroundColor:[gaugeColor,'#13293A'], borderWidth:0 }] },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      circumference:180, rotation:270, cutout:'75%',
+      plugins:{legend:{display:false}, tooltip:{enabled:false}}
+    }
+  });
+  document.getElementById('gaugeNum').textContent = (avgUtil*100).toFixed(1)+'%';
+  document.getElementById('gaugeNum').style.color = gaugeColor;
+  const statusEl = document.getElementById('gaugeStatus');
+  if(avgUtil>=1){ statusEl.textContent='⬤ OPTIMAL / OVER CAPACITY'; statusEl.style.color='#4ADE80'; }
+  else if(avgUtil>=0.8){ statusEl.textContent='⬤ SEHAT'; statusEl.style.color='#2FC1D1'; }
+  else if(avgUtil>=0.6){ statusEl.textContent='⬤ PERLU PERHATIAN'; statusEl.style.color='#F2A65A'; }
+  else { statusEl.textContent='⬤ UTILISASI RENDAH'; statusEl.style.color='#F87A6B'; }
+
+  // Utilisasi vs kapasitas chart (bar + line 100%)
+  const utilCtx = document.getElementById('utilChart');
+  if(utilChart) utilChart.destroy();
+  utilChart = new Chart(utilCtx, {
+    type:'bar',
+    data:{
+      labels:months,
+      datasets:[
+        {
+          type:'bar', label:'Utilisasi (%)',
+          data: yd.utilisasi.map(v=>v>0? (v*100):null),
+          backgroundColor: yd.utilisasi.map(v=> v>=1?'#4ADE80': v>=0.8?'#2FC1D1': v>=0.6?'#F2A65A':'#F87A6B'),
+          borderRadius:4, barPercentage:0.6
+        },
+        {
+          type:'line', label:'Target 100%',
+          data: months.map(()=>100),
+          borderColor:'#7E97A3', borderDash:[5,4], pointRadius:0, borderWidth:1.3
+        }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#7E97A3', font:{family:'JetBrains Mono', size:10.5}}}},
+      scales:{
+        x:{ticks:{color:'#5A7480', font:{size:10.5}}, grid:{display:false}},
+        y:{ticks:{color:'#5A7480', font:{size:10.5}, callback:v=>v+'%'}, grid:{color:'#1E3A4C'}}
+      }
+    }
+  });
+
+  // Top products list
+  const prodList = document.getElementById('prodList');
+  const top8 = yd.products.slice(0,8);
+  const maxYtd = top8[0].ytd;
+  prodList.innerHTML = top8.map((p,i)=>`
+    <li>
+      <span class="rank mono">#${i+1}</span>
+      <span class="code">${p.kode}</span>
+      <span class="barbg"><span class="barfg" style="width:${(p.ytd/maxYtd*100).toFixed(0)}%; background:linear-gradient(90deg, ${CAT_COLORS[p.category]}88, ${CAT_COLORS[p.category]})"></span></span>
+      <span class="amt">${fmtKg(p.ytd)}</span>
+    </li>
+  `).join('');
+
+  // Category composition doughnut chart
+  const catCtx = document.getElementById('categoryChart');
+  const catData = yd.categories;
+  const catColors = catData.map(c=>CAT_COLORS[c.category]||'#5A7480');
+  if(categoryChart) categoryChart.destroy();
+  categoryChart = new Chart(catCtx, {
+    type:'doughnut',
+    data:{
+      labels: catData.map(c=>c.category),
+      datasets:[{ data: catData.map(c=>c.ytd), backgroundColor: catColors, borderWidth:2, borderColor:'#0F1F2C' }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      cutout:'62%',
+      plugins:{
+        legend:{position:'bottom', labels:{color:'#B9CAD2', font:{family:'JetBrains Mono', size:10.5}, padding:12, boxWidth:10}},
+        tooltip:{callbacks:{label:(ctx)=> ctx.label+': '+fmtKg(ctx.parsed)+' kg ('+(ctx.parsed/totalProd*100).toFixed(1)+'%)'}}
+      }
+    }
+  });
+
+  // Category ranking list
+  const categoryList = document.getElementById('categoryList');
+  const maxCat = catData[0].ytd;
+  categoryList.innerHTML = catData.map((c,i)=>`
+    <li>
+      <span class="rank mono">#${i+1}</span>
+      <span class="code" style="color:${CAT_COLORS[c.category]}; width:130px;">${c.category}</span>
+      <span class="barbg"><span class="barfg" style="width:${(c.ytd/maxCat*100).toFixed(0)}%; background:linear-gradient(90deg, ${CAT_COLORS[c.category]}88, ${CAT_COLORS[c.category]})"></span></span>
+      <span class="amt">${fmtKg(c.ytd)} <span style="color:var(--muted2)">(${(c.ytd/totalProd*100).toFixed(0)}%)</span></span>
+    </li>
+  `).join('');
+
+  // Insights
+  renderInsights(totalProd, avgUtil, bestIdx, worstIdx, topProduct, yd, active);
+}
+
+function renderInsights(totalProd, avgUtil, bestIdx, worstIdx, topProduct, yd, active){
+  const grid = document.getElementById('insightGrid');
+  const cards = [];
+
+  if(avgUtil < 0.8){
+    cards.push({cls:'amber', tag:'Utilisasi', html:`Rata-rata utilisasi mesin tahun ${currentYear} berada di <b>${(avgUtil*100).toFixed(1)}%</b>, di bawah ambang sehat 80%. Kapasitas terpasang belum dimanfaatkan optimal — perlu evaluasi penjadwalan produksi atau permintaan pasar.`});
+  } else {
+    cards.push({cls:'', tag:'Utilisasi', html:`Rata-rata utilisasi mesin tahun ${currentYear} tercatat <b>${(avgUtil*100).toFixed(1)}%</b>, tergolong sehat. Pertahankan pola penjadwalan produksi saat ini.`});
+  }
+
+  const gap = months[bestIdx]+' vs '+months[worstIdx];
+  const gapPct = ((yd.jumlah_prod[bestIdx]-yd.jumlah_prod[worstIdx])/yd.jumlah_prod[bestIdx]*100).toFixed(0);
+  cards.push({cls:'', tag:'Fluktuasi Bulanan', html:`Selisih volume produksi tertinggi (<b>${months[bestIdx]}</b>) dan terendah (<b>${months[worstIdx]}</b>) mencapai <b>${gapPct}%</b>. Fluktuasi ini mengindikasikan perlunya perencanaan stok bahan baku &amp; tenaga kerja yang lebih adaptif per musim.`});
+
+  cards.push({cls:'', tag:'Produk Dominan', html:`Kode <b>${topProduct.kode}</b> menyumbang <b>${(topProduct.ytd/totalProd*100).toFixed(0)}%</b> dari total produksi ${currentYear}. Ketergantungan tinggi pada satu produk berisiko bila terjadi gangguan permintaan — diversifikasi mix produk perlu dipertimbangkan.`});
+
+  const topCat = yd.categories[0];
+  const uncat = yd.categories.find(c=>c.category==='Tidak Terkategori');
+  let catHtml = `Kategori <b>${topCat.category}</b> mendominasi produksi ${currentYear} dengan kontribusi <b>${(topCat.ytd/totalProd*100).toFixed(0)}%</b> dari total volume.`;
+  if(uncat && uncat.ytd>0){
+    catHtml += ` Terdapat <b>${(uncat.ytd/totalProd*100).toFixed(1)}%</b> volume dari kode pakan yang belum masuk kategori manapun — perlu dilengkapi agar analisis kategori lebih akurat.`;
+  }
+  cards.push({cls: uncat && uncat.ytd>0 ? 'amber':'', tag:'Kategori Pakan', html: catHtml});
+
+  grid.innerHTML = cards.map(c=>`<div class="insight-card ${c.cls}"><div class="tag">${c.tag}</div><p>${c.html}</p></div>`).join('');
+}
+
+render();
+</script>
+</body>
+</html>
